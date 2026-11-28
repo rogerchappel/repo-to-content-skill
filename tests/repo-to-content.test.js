@@ -29,6 +29,30 @@ describe('repo-to-content', () => {
     await assert.rejects(() => recentCommits(repo, 0), /limit must/);
   });
 
+  it('includes fixture-backed recent commits in CLI JSON without changing local-only effects', async (t) => {
+    const repo = await makeRepo(t);
+    const git = (...args) => assert.equal(spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).status, 0);
+    git('init', '-q'); git('config', 'user.name', 'Fixture'); git('config', 'user.email', 'fixture@example.com');
+    await writeFile(path.join(repo, 'README.md'), '# Fixture repo\n\nA grounded fixture.\n');
+    git('add', '.'); git('commit', '-qm', 'feat: add grounded fixture evidence');
+
+    const result = runExecutable([repo, '--include-history']);
+    assert.equal(result.status, 0, result.stderr);
+    const brief = JSON.parse(result.stdout);
+    assert.deepEqual(brief.recentCommits, ['feat: add grounded fixture evidence']);
+    assert.deepEqual(brief.sideEffects, ['local-filesystem-read']);
+  });
+
+  it('keeps --include-history output empty when git log fails and reports existing warnings', async (t) => {
+    const repo = await makeRepo(t);
+    const result = runExecutable([repo, '--include-history']);
+    assert.equal(result.status, 0, result.stderr);
+    const brief = JSON.parse(result.stdout);
+    assert.deepEqual(brief.recentCommits, []);
+    assert.deepEqual(brief.sideEffects, ['local-filesystem-read']);
+    assert.match(result.stderr, /^3 warning\(s\) need review/);
+  });
+
   it('builds proof-backed content briefs', async () => {
     const brief = buildBrief(await analyzeRepo(path.join(root, 'fixtures/sample-repo')));
     assert.ok(brief.proofPaths.includes('README.md'));
