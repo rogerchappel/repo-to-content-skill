@@ -226,9 +226,11 @@ function parseArgs(argv) {
   const args = { format: 'json' };
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index];
-    if (value === '--include-history') args.includeHistory = true;
-    else if (value === '--help' || value === '-h') return { ...args, help: true };
-    if (value === '--format') {
+    if (value === '--include-history') {
+      args.includeHistory = true;
+    } else if (value === '--help' || value === '-h') {
+      return { ...args, help: true };
+    } else if (value === '--format') {
       if (args.formatSpecified) throw cliError('duplicate option "--format"');
       args.formatSpecified = true;
       const format = argv[index + 1];
