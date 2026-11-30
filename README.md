@@ -22,7 +22,7 @@ is ignored as metadata but produces a review warning in the JSON or Markdown bri
 warning count. The CLI does not post content or modify the repository.
 Pass `--help` (or `-h`) to print usage. JSON is the default output format.
 
-Repository scanning does not follow symbolic links, including links to directories outside the repository or back to an ancestor. It skips dependency, generated-output, and version-control directories rather than inspecting their contents, while retaining evidence from ordinary project paths. This bounds traversal by the repository’s non-excluded, non-symlink files; it does not impose a fixed file-count or size limit.
+Repository scanning does not follow symbolic links, including links to directories outside the repository or back to an ancestor. It skips dependency, generated-output, and version-control directories rather than inspecting their contents. Traversal is capped at 32 directory levels and 10,000 files; reaching either cap stops scanning and adds an explicit warning that evidence may be incomplete.
 
 Repository scanning skips dependency, generated-output, and version-control directories so their files cannot
 support claims or raise readiness. The excluded directory names are `.git`, `.hg`, `.svn`, `node_modules`,

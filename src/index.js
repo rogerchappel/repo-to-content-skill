@@ -6,6 +6,8 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 const CLI_USAGE = 'Usage: repo-to-content <repo-dir> [--format json|markdown] [--include-history]';
+const MAX_SCAN_DEPTH = 32;
+const MAX_SCAN_FILES = 10000;
 const SCAN_EXCLUDED_DIRECTORIES = new Set([
   '.git',
   '.hg',
@@ -19,7 +21,7 @@ const SCAN_EXCLUDED_DIRECTORIES = new Set([
 
 export async function analyzeRepo(repoDir) {
   const root = path.resolve(repoDir);
-  const files = await listFiles(root);
+  const { files, warnings: scanWarnings } = await listFiles(root);
   const packageMetadata = files.includes('package.json')
     ? await readJson(path.join(root, 'package.json'))
     : { value: null, error: null };
@@ -44,7 +46,7 @@ export async function analyzeRepo(repoDir) {
     },
     claims: buildClaims({ packageJson, readme, docs, tests, scripts }),
     demoCommands: buildDemoCommands({ scripts, readme }),
-    warnings: buildWarnings({ readme, tests, scripts, packageJsonError: packageMetadata.error }),
+    warnings: [...buildWarnings({ readme, tests, scripts, packageJsonError: packageMetadata.error }), ...scanWarnings],
     readiness: scoreReadiness({ readme, tests, scripts })
   };
 }
@@ -186,19 +188,35 @@ function draftTechnicalPost(analysis) {
   return `Built a repo-grounded launch brief for ${analysis.name}. The current evidence supports ${analysis.claims.length} claim(s)${demoFlow}.`;
 }
 
-async function listFiles(root, prefix = '') {
-  const dir = path.join(root, prefix);
-  const entries = await readdir(dir);
+async function listFiles(root) {
   const files = [];
-  for (const entry of entries) {
-    const relative = path.join(prefix, entry);
-    const info = await lstat(path.join(root, relative));
-    if (info.isSymbolicLink()) continue;
-    if (info.isDirectory() && !SCAN_EXCLUDED_DIRECTORIES.has(entry)) {
-      files.push(...await listFiles(root, relative));
-    } else if (info.isFile()) files.push(relative.replaceAll(path.sep, '/'));
+  const warnings = [];
+  const pending = [{ relative: '', depth: 0 }];
+  let truncated = false;
+  while (pending.length && !truncated) {
+    const { relative, depth } = pending.pop();
+    const entries = await readdir(path.join(root, relative));
+    for (const entry of entries) {
+      const child = path.join(relative, entry);
+      const info = await lstat(path.join(root, child));
+      if (info.isSymbolicLink()) continue;
+      if (info.isDirectory() && !SCAN_EXCLUDED_DIRECTORIES.has(entry)) {
+        if (depth >= MAX_SCAN_DEPTH) {
+          truncated = true;
+          break;
+        }
+        pending.push({ relative: child, depth: depth + 1 });
+      } else if (info.isFile()) {
+        if (files.length >= MAX_SCAN_FILES) {
+          truncated = true;
+          break;
+        }
+        files.push(child.replaceAll(path.sep, '/'));
+      }
+    }
   }
-  return files.sort();
+  if (truncated) warnings.push(`Repository scan limit reached (maximum depth ${MAX_SCAN_DEPTH}, ${MAX_SCAN_FILES} files); evidence may be incomplete.`);
+  return { files: files.sort(), warnings };
 }
 
 async function readJson(file) {

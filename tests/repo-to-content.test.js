@@ -176,6 +176,27 @@ describe('repo-to-content', () => {
     assert.deepEqual(analysis.files, []);
   });
 
+  it('stops at the file scan limit and reports incomplete evidence', async (t) => {
+    const repo = await makeRepo(t);
+    await mkdir(path.join(repo, 'files'));
+    for (let index = 0; index < 10005; index += 1) {
+      await writeFile(path.join(repo, 'files', `${String(index).padStart(5, '0')}.txt`), 'x');
+    }
+    const analysis = await analyzeRepo(repo);
+    assert.equal(analysis.files.length, 10000);
+    assert.match(analysis.warnings.at(-1), /scan limit reached.*10000 files/);
+  });
+
+  it('stops at the directory depth limit and reports incomplete evidence', async (t) => {
+    const repo = await makeRepo(t);
+    const deep = Array.from({ length: 34 }, (_, index) => `d${index}`).join('/');
+    await mkdir(path.join(repo, deep), { recursive: true });
+    await writeFile(path.join(repo, deep, 'hidden.txt'), 'x');
+    const analysis = await analyzeRepo(repo);
+    assert.match(analysis.warnings.at(-1), /scan limit reached.*maximum depth 32/);
+    assert.ok(!analysis.files.includes(`${deep}/hidden.txt`));
+  });
+
   it('excludes dependency, generated, and VCS directories from repository evidence', async (t) => {
     const repo = await makeRepo(t);
     await writeFile(path.join(repo, 'package.json'), JSON.stringify({
