@@ -16,7 +16,10 @@ const minimumMatch = manifest.engines?.node?.match(/^>=(\d+)$/);
 assert.ok(minimumMatch, 'package.json engines.node must be a simple >= major constraint');
 
 const matrixNodes = [...workflow.matchAll(/^\s+- node-version:\s*(\d+)\s*$/gm)].map((match) => Number(match[1]));
-assert.deepEqual(matrixNodes, [Number(minimumMatch[1]), 24], 'CI must test the declared minimum and current Node endpoint');
+assert.equal(matrixNodes[0], Number(minimumMatch[1]), 'CI must test the declared minimum Node major');
+assert.ok(matrixNodes.includes(24), 'CI must retain the Node 24 support baseline');
+assert.ok(matrixNodes.at(-1) > 24, 'CI must test a newer Node major than the current baseline');
+assert.equal(new Set(matrixNodes).size, matrixNodes.length, 'CI Node majors must be unique');
 
 assert.match(workflow, /actions\/checkout@v5/, 'CI must use actions/checkout@v5');
 assert.match(workflow, /actions\/setup-node@v5/, 'CI must use actions/setup-node@v5');

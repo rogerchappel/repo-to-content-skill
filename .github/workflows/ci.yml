@@ -16,6 +16,8 @@ jobs:
             npm-version: 10
           - node-version: 24
             npm-version: 11
+          - node-version: 25
+            npm-version: 11
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
