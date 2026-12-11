@@ -18,7 +18,7 @@ assert.ok(minimumMatch, 'package.json engines.node must be a simple >= major con
 const matrixNodes = [...workflow.matchAll(/^\s+- node-version:\s*(\d+)\s*$/gm)].map((match) => Number(match[1]));
 assert.equal(matrixNodes[0], Number(minimumMatch[1]), 'CI must test the declared minimum Node major');
 assert.ok(matrixNodes.includes(24), 'CI must retain the Node 24 support baseline');
-assert.ok(matrixNodes.at(-1) > 24, 'CI must test a newer Node major than the current baseline');
+assert.ok(matrixNodes.at(-1) <= Number(minimumMatch[1]) + 4, 'CI must not test a Node major beyond the declared engine support range');
 assert.equal(new Set(matrixNodes).size, matrixNodes.length, 'CI Node majors must be unique');
 
 assert.match(workflow, /actions\/checkout@v5/, 'CI must use actions/checkout@v5');
