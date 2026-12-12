@@ -12,6 +12,10 @@ assert.match(releaseCheck, /npm run package:contract(?:\s|&&|$)/, 'release:check
 assert.match(releaseCheck, /npm run install:smoke(?:\s|&&|$)/, 'release:check must run the install smoke test');
 assert.match(workflow, /^\s+- run:\s*npm run release:check\s*$/m, 'CI must run release:check so all release contracts are enforced');
 
+const testJob = workflow.match(/^  test:\n(?:(?!^  \w+:).|\n)*/m)?.[0];
+assert.ok(testJob, 'CI must define the test job');
+assert.match(testJob, /^    timeout-minutes:\s*([1-9]\d*)\s*$/m, 'CI test job must have a positive timeout-minutes limit');
+
 const minimumMatch = manifest.engines?.node?.match(/^>=(\d+)$/);
 assert.ok(minimumMatch, 'package.json engines.node must be a simple >= major constraint');
 
