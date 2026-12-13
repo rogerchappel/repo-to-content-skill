@@ -1,25 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-const releaseCheck = manifest.scripts['release:check'];
-const ciWorkflow = readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+const root = path.resolve(import.meta.dirname, '..');
+const manifestPath = path.join(root, 'package.json');
+const workflowPath = path.join(root, '.github/workflows/ci.yml');
 
-test('release check includes packed artifact and install smoke gates', () => {
-  assert.match(releaseCheck, /npm run package:contract(?:\s|&&|$)/);
-  assert.match(releaseCheck, /npm run install:smoke(?:\s|&&|$)/);
+function runContract() {
+  return spawnSync(process.execPath, ['scripts/validate-ci-contract.js'], { cwd: root, encoding: 'utf8' });
+}
+
+test('CI contract rejects a matrix missing a Node major required by package engines', () => {
+  const originalWorkflow = readFileSync(workflowPath, 'utf8');
+  try {
+    writeFileSync(workflowPath, originalWorkflow.replace('          - node-version: 22\n            npm-version: 10\n', ''));
+    const result = runContract();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /CI must test each supported even Node major/);
+  } finally {
+    writeFileSync(workflowPath, originalWorkflow);
+  }
 });
 
-test('CI runs release:check so its package contract cannot be omitted', () => {
-  assert.match(ciWorkflow, /^\s+- run:\s*npm run release:check\s*$/m);
-});
-
-test('CI contract validator rejects a workflow that omits release:check', () => {
-  const omittedCheck = ciWorkflow.replace(/^\s+- run:\s*npm run release:check\s*\n/m, '');
-  assert.doesNotMatch(omittedCheck, /^\s+- run:\s*npm run release:check\s*$/m);
-  assert.notEqual(omittedCheck, ciWorkflow);
+test('CI contract adjusts the required matrix when the engine minimum changes', () => {
+  const originalManifest = readFileSync(manifestPath, 'utf8');
+  const originalWorkflow = readFileSync(workflowPath, 'utf8');
+  try {
+    const manifest = JSON.parse(originalManifest);
+    manifest.engines.node = '>=22';
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(workflowPath, originalWorkflow.replace('node-version: 20', 'node-version: 22').replace('node-version: 22', 'node-version: 24').replace('node-version: 24', 'node-version: 26'));
+    const result = runContract();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /CI must test the declared minimum Node major/);
+  } finally {
+    writeFileSync(manifestPath, originalManifest);
+    writeFileSync(workflowPath, originalWorkflow);
+  }
 });

@@ -21,8 +21,12 @@ assert.ok(minimumMatch, 'package.json engines.node must be a simple >= major con
 
 const matrixNodes = [...workflow.matchAll(/^\s+- node-version:\s*(\d+)\s*$/gm)].map((match) => Number(match[1]));
 assert.equal(matrixNodes[0], Number(minimumMatch[1]), 'CI must test the declared minimum Node major');
-assert.deepEqual(matrixNodes, [20, 22, 24], 'CI must test the supported even Node majors 20, 22, and 24');
-assert.ok(matrixNodes.at(-1) <= Number(minimumMatch[1]) + 4, 'CI must not test a Node major beyond the declared engine support range');
+const engineMinimum = Number(minimumMatch[1]);
+const expectedMatrixNodes = Array.from(
+  { length: Math.floor((engineMinimum + 4 - engineMinimum) / 2) + 1 },
+  (_, index) => engineMinimum + index * 2,
+);
+assert.deepEqual(matrixNodes, expectedMatrixNodes, 'CI must test each supported even Node major from the engine minimum through four majors above it');
 assert.equal(new Set(matrixNodes).size, matrixNodes.length, 'CI Node majors must be unique');
 
 assert.match(workflow, /actions\/checkout@v5/, 'CI must use actions/checkout@v5');
