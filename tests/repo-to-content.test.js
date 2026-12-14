@@ -10,6 +10,23 @@ import { analyzeRepo, buildBrief, recentCommits, runCli, toMarkdown } from '../s
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('repo-to-content', () => {
+  it('rejects missing and non-directory repository inputs with a stable validation error', async (t) => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'repo-to-content-invalid-input-'));
+    t.after(() => rm(parent, { recursive: true, force: true }));
+    const file = path.join(parent, 'not-a-directory');
+    await writeFile(file, 'not a directory');
+
+    for (const target of [path.join(parent, 'missing'), file]) {
+      await assert.rejects(
+        () => analyzeRepo(target),
+        (error) => {
+          assert.match(error.message, /^Invalid repository input: repository (directory does not exist|path is not a directory): /);
+          assert.doesNotMatch(error.message, /ENOENT|ENOTDIR|syscall|errno/);
+          return true;
+        }
+      );
+    }
+  });
   it('extracts repository evidence', async () => {
     const analysis = await analyzeRepo(path.join(root, 'fixtures/sample-repo'));
     assert.equal(analysis.name, 'sample-tool');

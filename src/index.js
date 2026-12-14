@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile } from 'node:fs/promises';
+import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -21,6 +21,16 @@ const SCAN_EXCLUDED_DIRECTORIES = new Set([
 
 export async function analyzeRepo(repoDir) {
   const root = path.resolve(repoDir);
+  let rootInfo;
+  try {
+    rootInfo = await stat(root);
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+      throw inputError(`repository directory does not exist: ${root}`);
+    }
+    throw error;
+  }
+  if (!rootInfo.isDirectory()) throw inputError(`repository path is not a directory: ${root}`);
   const { files, warnings: scanWarnings } = await listFiles(root);
   const packageMetadata = files.includes('package.json')
     ? await readJson(path.join(root, 'package.json'))
@@ -230,6 +240,10 @@ async function readJson(file) {
 async function readFirst(files, root, pattern) {
   const match = files.find((file) => pattern.test(path.basename(file)));
   return match ? { path: match, content: await readFile(path.join(root, match), 'utf8') } : null;
+}
+
+function inputError(message) {
+  return new Error(`Invalid repository input: ${message}`);
 }
 
 function normalizeSentence(value) {
