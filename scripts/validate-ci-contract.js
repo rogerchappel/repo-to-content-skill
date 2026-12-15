@@ -26,12 +26,20 @@ const expectedMatrixNodes = Array.from(
   { length: Math.floor((engineMinimum + 4 - engineMinimum) / 2) + 1 },
   (_, index) => engineMinimum + index * 2,
 );
+for (const node of matrixNodes) {
+  assert.ok(node >= engineMinimum, `CI Node ${node} must satisfy package.json engines.node >=${engineMinimum}`);
+}
 assert.deepEqual(matrixNodes, expectedMatrixNodes, 'CI must test each supported even Node major from the engine minimum through four majors above it');
 assert.equal(new Set(matrixNodes).size, matrixNodes.length, 'CI Node majors must be unique');
+
+const matrixEntries = [...workflow.matchAll(/^\s+- node-version:\s*(\d+)\s*\n\s+npm-version:\s*(\d+)\s*$/gm)];
+const npmVersions = matrixEntries.map((match) => Number(match[2]));
+assert.equal(matrixEntries.length, matrixNodes.length, 'each Node matrix entry must declare its adjacent npm version');
+assert.equal(new Set(matrixNodes.map((node, index) => `${node}:${npmVersions[index]}`)).size, matrixNodes.length, 'CI Node/npm matrix pairs must be unique');
+assert.deepEqual(matrixNodes, expectedMatrixNodes, 'CI matrix must intentionally cover the supported even Node majors from the engine minimum through four majors above it');
 
 assert.match(workflow, /actions\/checkout@v5/, 'CI must use actions/checkout@v5');
 assert.match(workflow, /actions\/setup-node@v5/, 'CI must use actions/setup-node@v5');
 assert.match(workflow, /^\s+cache:\s*npm\s*$/m, 'CI must enable the setup-node npm cache');
-assert.equal((workflow.match(/^\s+npm-version:\s*\d+\s*$/gm) ?? []).length, matrixNodes.length, 'each Node endpoint must declare an npm version');
 
 console.log(`CI contract verified for Node ${matrixNodes.join(' and ')}`);

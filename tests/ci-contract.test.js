@@ -41,3 +41,27 @@ test('CI contract adjusts the required matrix when the engine minimum changes', 
     writeFileSync(workflowPath, originalWorkflow);
   }
 });
+
+test('CI contract rejects a matrix Node version below package engines', () => {
+  const originalWorkflow = readFileSync(workflowPath, 'utf8');
+  try {
+    writeFileSync(workflowPath, originalWorkflow.replace('node-version: 24', 'node-version: 18'));
+    const result = runContract();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /must satisfy package.json engines/);
+  } finally {
+    writeFileSync(workflowPath, originalWorkflow);
+  }
+});
+
+test('CI contract rejects a missing npm version adjacent to a Node matrix entry', () => {
+  const originalWorkflow = readFileSync(workflowPath, 'utf8');
+  try {
+    writeFileSync(workflowPath, originalWorkflow.replace('            npm-version: 11\n', ''));
+    const result = runContract();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /each Node matrix entry must declare its adjacent npm version/);
+  } finally {
+    writeFileSync(workflowPath, originalWorkflow);
+  }
+});
