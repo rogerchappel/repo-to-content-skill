@@ -65,3 +65,17 @@ test('CI contract rejects a missing npm version adjacent to a Node matrix entry'
     writeFileSync(workflowPath, originalWorkflow);
   }
 });
+
+test('CI contract rejects a release:check dependency without a matching npm script', () => {
+  const originalManifest = readFileSync(manifestPath, 'utf8');
+  try {
+    const manifest = JSON.parse(originalManifest);
+    delete manifest.scripts['package:contract'];
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const result = runContract();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /release:check references missing npm script: package:contract/);
+  } finally {
+    writeFileSync(manifestPath, originalManifest);
+  }
+});
