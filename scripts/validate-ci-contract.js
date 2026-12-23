@@ -8,6 +8,7 @@ const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'
 const workflow = readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
 const releaseCheck = manifest.scripts?.['release:check'];
 assert.ok(releaseCheck, 'package.json must define release:check');
+assert.match(releaseCheck, /npm run ci:contract(?:\s|&&|$)/, 'release:check must run the CI contract');
 const releaseDependencies = [...releaseCheck.matchAll(/npm run ([\w:-]+)/g)].map((match) => match[1]);
 for (const script of releaseDependencies) {
   assert.ok(manifest.scripts?.[script], `release:check references missing npm script: ${script}`);

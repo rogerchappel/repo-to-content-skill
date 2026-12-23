@@ -79,3 +79,17 @@ test('CI contract rejects a release:check dependency without a matching npm scri
     writeFileSync(manifestPath, originalManifest);
   }
 });
+
+test('CI contract rejects release:check when it omits ci:contract', () => {
+  const originalManifest = readFileSync(manifestPath, 'utf8');
+  try {
+    const manifest = JSON.parse(originalManifest);
+    manifest.scripts['release:check'] = manifest.scripts['release:check'].replace('npm run ci:contract && ', '');
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const result = runContract();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /release:check must run the CI contract/);
+  } finally {
+    writeFileSync(manifestPath, originalManifest);
+  }
+});
